@@ -15,7 +15,8 @@ Per wall node, with <.> = mean over the last 50 steps:
   naTransWSS = aTransWSS / <|tau|>  in [0, 1]          (|WSS|-weighted mean |sin| of the WSS-to-alignment angle)
 Signs of a, n, e_perp do not matter (absolute value).
 Differs from TransWSS (n x <tau>/|<tau>|): a steady WSS at an angle to the cells gives aTransWSS > 0 but
-TransWSS = 0, and there is no artificial zero on the symmetry line theta = 0/180.
+TransWSS = 0. Both vanish on the symmetry plane theta = 0/180 of these geometries (mirror symmetry: no
+circumferential WSS there at any instant), so that zero is physical, not an artefact of either definition.
 
 Wall nodes and theta exactly as extract_osi_transwss.py (reference radius, theta = atan2(x, y), 0 = top).
 Writes <case>/atranswss_lastcycle.npz (z, theta_deg on the reference mesh, natranswss, atranswss, tawss) and
