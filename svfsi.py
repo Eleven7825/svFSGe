@@ -178,8 +178,10 @@ class svFSI(Simulation):
             shutil.copy(src, self.p["f_out"])
 
         # generate and initialize mesh
-        self.mesh_p = generate_mesh(join(self.p["paths"]["in_geo"], self.p["mesh"]))
-        shutil.move("mesh_tube_fsi", join(self.p["f_out"], "mesh_tube_fsi"))
+        # generated directly inside this run's folder: building it in the shared working
+        # dir and moving it raced between concurrently starting runs (2026-11-19)
+        self.mesh_p = generate_mesh(join(self.p["paths"]["in_geo"], self.p["mesh"]),
+                                    f_out=join(self.p["f_out"], "mesh_tube_fsi"))
 
         # copy input JSON to archive
         if self._f_params and os.path.isfile(self._f_params):

@@ -620,13 +620,13 @@ class Mesh(Simulation):
         mesh = meshio.Mesh(
             self.points, cells, point_data=self.point_data, cell_data=self.cell_data
         )
-        mesh.write(self.p["fname"])
+        # written straight into f_out (never the working dir: concurrent runs share it)
+        os.makedirs(self.p["f_out"], exist_ok=True)
+        mesh.write(os.path.join(self.p["f_out"], self.p["fname"]))
 
     def extract_svFSI(self):
         # read volume mesh in vtk
-        f_fsi = os.path.join(self.p["f_out"], self.p["fname"])
-        os.makedirs(self.p["f_out"], exist_ok=True)
-        shutil.move(self.p["fname"], f_fsi)
+        f_fsi = os.path.join(self.p["f_out"], self.p["fname"])   # written by generate_cells
         vol = read_geo(f_fsi).GetOutput()
 
         surf_ids = {}
@@ -743,10 +743,11 @@ class Mesh(Simulation):
             surfaces = {"solid": ["start", "end", "interface", "outside"], "fluid": ["start", "end", "interface"]}
             for f in ["solid", "fluid"]:
                 txt = "# numSpatialDim\n3\n\n# meshFilePath\n"
-                f_out = os.path.join("..", fpath_lin, f, "mesh-complete.mesh.vtu")
+                rel_lin = os.path.relpath(fpath_lin, self.p["f_out"])   # works for nested f_out
+                f_out = os.path.join(rel_lin, f, "mesh-complete.mesh.vtu")
                 txt += f_out + "\n\n# faceFilesPaths\n"
                 for surf in surfaces[f]:
-                    f_out = os.path.join("..", fpath_lin, f, "mesh-surfaces", surf + ".vtp")
+                    f_out = os.path.join(rel_lin, f, "mesh-surfaces", surf + ".vtp")
                     txt += f_out + "\n"
 
                 fname = "convert.txt"
@@ -782,8 +783,13 @@ def props(fn):
 
     write_geo(fn, geo)
 
-def generate_mesh(f_params):
+def generate_mesh(f_params, f_out=None):
+    """Generate the FSI tube mesh. f_out: output folder (default: the JSON's f_out,
+    relative to the working directory). fsg runs pass their own run folder so that
+    concurrent runs never write to the shared working directory."""
     mesh = Mesh(f_params)
+    if f_out is not None:
+        mesh.p["f_out"] = f_out
     mesh.generate_points()
     mesh.generate_cells()
     mesh.extract_svFSI()
