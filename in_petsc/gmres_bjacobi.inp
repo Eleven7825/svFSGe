@@ -1,0 +1,6 @@
+-ksp_type gmres
+-ksp_gmres_restart 100
+-pc_type bjacobi
+-sub_pc_type ilu
+-ksp_rtol 1e-6
+-ksp_max_it 500
