@@ -13,8 +13,10 @@ svFSI log line (output.cpp / pic.cpp):
     R/Ri  = linear solver final / initial residual for this Newton iteration's solve
     lsIt  = linear-solver (KSP) iterations, lsdB = 10 ln(R/Ri), %t = % of the iteration's time in KSP
     second bracket '!' = KSP did not converge (KSPConvergedReason <= 0: max_it hit or breakdown)
-    's'   = time step accepted. svFSI accepts if Ri/R0 <= tol or Ri/R1 <= tol (after Min_iterations)
-            OR if Max_iterations is reached -- in that case the step is accepted UNCONVERGED, silently.
+    's'   = results of this time step were saved (VTU/restart output), NOT a convergence flag: runs that save
+            every step show it on every step's last line, runs without per-step output almost never.
+            svFSI moves on when Ri/R0 <= tol or Ri/R1 <= tol (after Min_iterations) OR when Max_iterations is
+            reached -- in that case the step is accepted UNCONVERGED, silently.
 """
 import glob
 import os
@@ -49,7 +51,7 @@ def parse_log(fn, tol, max_it, ls_max=1000):
         last = recs[-1]
         n_it.append(last['it'])
         conv = (last['r0'] <= tol) or (last['r1'] <= tol)
-        if last['acc'] and not conv:
+        if last['it'] >= max_it and not conv:          # hit Max_iterations without reaching the tolerance
             unconv.append((ts, last['it'], last['r0']))
         for r in recs:
             lsfail += r['lsfail']
