@@ -4,6 +4,7 @@
 import pdb
 import argparse
 import os
+import re
 import glob
 import json
 import scipy
@@ -79,7 +80,14 @@ def rec_dict():
 
 def read_xml_file(file_path):
     with open(file_path) as fd:
-        return xmltodict.parse(fd.read())["svFSIFile"]
+        text = fd.read()
+    # Strip XML comments before parsing: svFSI's own (tinyxml) reader
+    # tolerates "--" inside <!-- --> comments (a common convention in this
+    # project's own heavily-commented input XMLs), but xmltodict's strict
+    # expat parser does not, and the comments are irrelevant to the
+    # parameters this function extracts anyway.
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+    return xmltodict.parse(text)["svFSIFile"]
 
 
 def read_json_file(file_path):
@@ -312,8 +320,16 @@ def extract_scalar(scalar, res, pts, ids, mode):
 
 
 def post_process(f_out, domain="solid"):
-    # check if FSGe or conventional G&R results
-    if "gr" in f_out:
+    # check if FSGe or conventional G&R results. Check "partitioned" first:
+    # "gr" is a substring match, so a partitioned run folder whose name
+    # happens to contain "gr" (e.g. ".../graft_stiffen_.../partitioned/
+    # converged") was wrongly treated as a standalone-G&R folder and globbed
+    # for the wrong filename pattern (see the same fix in
+    # collect_simulations).
+    if "partitioned" in f_out:
+        fsge = True
+        fname = os.path.join(f_out, "tube_*.vtu")
+    elif "gr" in f_out:
         fsge = False
         fname = os.path.join(f_out, "gr_*.vtu")
     else:
@@ -629,14 +645,32 @@ def collect_simulations(folder):
     p_json = {}
     for f in folders:
         fname = os.path.split(f)[-1]
-        if "gr" in f:
+        # Check "partitioned" first: "gr" is a substring match against the
+        # whole path, so any partitioned-run folder whose name happens to
+        # contain "gr" (e.g. "partitioned_..._graft_stiffen_...") was wrongly
+        # routed into the standalone-G&R branch below and 404'd on the
+        # hard-coded gr_full.xml.
+        if "partitioned" in f or os.path.isdir(os.path.join(f, "partitioned")):
+            dir_name = os.path.join(f, "partitioned", "converged")
+            # The run's own saved config (Simulation.save_params writes
+            # <name>.json at the folder root) names the actual solid XML --
+            # "gr_full_restart.xml" was only ever right by coincidence for
+            # runs whose config happened to use that exact file. Read it
+            # from the saved config instead of hard-coding it, so custom
+            # solid XMLs (e.g. gr_full_restart_graft_stiffen.xml) don't 404
+            # here after the simulation itself already succeeded.
+            f_p_json_candidates = glob.glob(os.path.join(f, "*.json"))
+            solid_xml = "gr_full_restart.xml"
+            f_p_json = ""
+            if f_p_json_candidates:
+                f_p_json = f_p_json_candidates[0]
+                cfg = read_json_file(f_p_json)
+                solid_xml = cfg.get("inp", {}).get("solid", solid_xml)
+            f_p_xml = os.path.join(f, "in_svfsi", solid_xml)
+        elif "gr" in f:
             dir_name = f
             f_p_json = ""
             f_p_xml = os.path.join(f, "gr_full.xml")
-        elif "partitioned" in f or os.path.isdir(os.path.join(f, "partitioned")):
-            dir_name = os.path.join(f, "partitioned", "converged")
-            f_p_json = os.path.join(f, "partitioned.json")
-            f_p_xml = os.path.join(f, "in_svfsi", "gr_full_restart.xml")
         else:
             raise ValueError("unknown input folder: " + f)
         inp[fname] = dir_name
