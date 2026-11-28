@@ -1216,6 +1216,10 @@ class FSG(svFSI):
           n_steps                 compressed outer step count N (default 10)
           omega0                  initial/reset relaxation factor (default 0.1)
           omega_min               relaxation floor (default 0.1)
+          omega_max               Aitken relaxation cap, every step (default 1.0)
+          omega_max_final         Aitken cap on the final step only (default omega_max);
+                                   damps the large final-step swings that inverted solid
+                                   elements on the medium mesh (2026-11-20)
           n_max_mid, n_max_final  sub-iteration budget, intermediate vs
                                    final step (default 2, 6)
           tol_mid, tol_final_sub  sub-iteration residual tolerance,
@@ -1254,6 +1258,8 @@ class FSG(svFSI):
         n_steps     = int(ac.get("n_steps", 10))
         omega0      = ac.get("omega0", 0.1)
         omega_min   = ac.get("omega_min", 0.1)
+        omega_max   = ac.get("omega_max", 1.0)
+        omega_max_final = ac.get("omega_max_final", omega_max)
         n_max_mid   = int(ac.get("n_max_mid", 2))
         n_max_final = int(ac.get("n_max_final", 6))
         tol_mid     = ac.get("tol_mid", 1e-4)
@@ -1436,7 +1442,8 @@ class FSG(svFSI):
                     denom = float(np.dot(diff, diff))
                     if denom > 0.0:
                         omega = -omega * float(np.dot(res_prev, diff)) / denom
-                        omega = min(max(omega, omega_min), 1.0)
+                        omega = min(max(omega, omega_min),
+                                    omega_max_final if is_final else omega_max)
 
                 # relaxed update, applied whether converged or not
                 curr_v = self.curr.get(("solid", "disp", "vol"))    # d*
