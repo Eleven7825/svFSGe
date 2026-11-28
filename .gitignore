@@ -9,3 +9,27 @@ __pycache__
 !test_assets/**/*.vtk
 partitioned_*/
 test_output/
+
+# Slurm job scripts: kept in jobs/ (submit from the repo root: sbatch jobs/<name>.sbatch), not tracked
+jobs/
+*.sbatch
+
+# --- run data and study outputs: kept locally / on the cluster, not in git (2026-11-28) ---
+scripts/legacy/
+test_uber_robin_*/
+uber_robin_medium_pulsatile*/
+stage2_results/
+precision_*/
+*_pulsatile_mean_successful/
+mesh_refs/
+array_runs/
+fluid_only_cases/*/
+fluid_only_cases/*.log
+cfl_sweep_coarse_final/*/
+cfl_sweep_coarse_final/*.json
+crash_analysis_*/*/
+alphaevolve_coupling/runs/
+*.orig_*
+*.out
+.python_deps_installed
+singularity_images/
