@@ -1127,15 +1127,29 @@ class svFSI(Simulation):
                 f"expected one of {list(wss_extractors)}"
             )
 
+        # Independent of wss_stimulus_field above: what drives the solid's
+        # ksKi_from_transwss loss-of-mechanosensing knock-down (see
+        # set_solid()), regardless of what drives the main stimulus. Default
+        # TransWSS/WSS fraction (historical name "trans_sense"); opt into
+        # OSI instead via pulsatile_config.ksKi_transwss_sensing_field="OSI"
+        # -- same (N,3) z-packed scalar-channel convention, so it drops into
+        # the same gr_properties column 9 slot unchanged on the C++ side.
+        sens_extractors = {
+            "TransWSS": self.extract_transwss_fraction_from_accumulator,
+            "OSI": self.extract_osi_from_accumulator,
+        }
+        ksKi_sensing_field = pulsatile_config.get("ksKi_transwss_sensing_field", "TransWSS")
+        if ksKi_sensing_field not in sens_extractors:
+            raise ValueError(
+                f"Unknown pulsatile_config.ksKi_transwss_sensing_field '{ksKi_sensing_field}', "
+                f"expected one of {list(sens_extractors)}"
+            )
+
         accumulator_fields = {
             "wss": ("wss_reduction_from_accumulator", wss_extractors[wss_stimulus_field]),
             "velo": ("velocity_reduction_from_accumulator", self.extract_velocity_from_accumulator),
             "press": ("pressure_reduction_from_accumulator", self.extract_pressure_from_accumulator),
-            # Independent of wss_stimulus_field above: always the TransWSS/WSS
-            # fraction specifically, used only to drive the solid's
-            # ksKi_from_transwss loss-of-mechanosensing knock-down (see
-            # set_solid()), regardless of what drives the main stimulus.
-            "wss_sens": ("ksKi_transwss_sensing", self.extract_transwss_fraction_from_accumulator),
+            "wss_sens": ("ksKi_transwss_sensing", sens_extractors[ksKi_sensing_field]),
         }
         for f, (flag, extractor) in accumulator_fields.items():
             if f in fields and pulsatile_config.get(flag, False):
