@@ -39,6 +39,44 @@ sv_names = {
 }
 
 
+def alignment_frame(ref, wall):
+    """Neighbour structure for the cell-alignment frame of the wall nodes `wall` (indices into the reference
+    fluid mesh points `ref`): previous/next node on the same undeformed theta line (axial material line,
+    one-sided at the ends) and on the same undeformed z ring (periodic). Computed once per run."""
+    P = ref[wall]
+    th = np.round(np.degrees((np.arctan2(P[:, 0], P[:, 1]) + 2 * np.pi) % (2 * np.pi)), 4)
+    zz = np.round(P[:, 2], 6)
+
+    def nb(line, pos, periodic):
+        prev = np.empty(len(line), int); nxt = np.empty(len(line), int)
+        for k in np.unique(line):
+            idx = np.where(line == k)[0]
+            idx = idx[np.argsort(pos[idx])]
+            p, q = np.roll(idx, 1), np.roll(idx, -1)
+            if not periodic:
+                p[0], q[-1] = idx[0], idx[-1]
+            prev[idx], nxt[idx] = p, q
+        return prev, nxt
+
+    ap, an = nb(th, P[:, 2], False)
+    cp, cn = nb(zz, np.radians(th), True)
+    return ap, an, cp, cn
+
+
+def atranswss_fraction(X, W, frame):
+    """naTransWSS at the wall nodes: <|tau . e_perp|> / <|tau|>, e_perp = n x a, with the cell alignment
+    a = F e_z / |F e_z| (axial material direction carried with the wall: image of the axial node line in the
+    deformed positions X (wall nodes, (M,3))) and n the deformed wall normal; W = (T, M, 3) WSS over one
+    cycle. Same construction as fluid_only_cases/extract_atranswss.py."""
+    ap, an, cp, cn = frame
+    a = X[an] - X[ap]; a /= np.linalg.norm(a, axis=1)[:, None]
+    n = np.cross(X[cn] - X[cp], a); n /= np.linalg.norm(n, axis=1)[:, None]
+    ep = np.cross(n, a); ep /= np.linalg.norm(ep, axis=1)[:, None]
+    tawss = np.linalg.norm(W, axis=2).mean(axis=0)
+    atr = np.abs(np.einsum("tnc,nc->tn", W, ep)).mean(axis=0)
+    return np.where(tawss > 1e-12, atr / np.where(tawss > 1e-12, tawss, 1.0), 0.0)
+
+
 class svFSI(Simulation):
     """
     svFSI base class (handles simulation runs)
@@ -1040,6 +1078,41 @@ class svFSI(Simulation):
         packed[:, 2] = f_trans
         return packed
 
+    def extract_atranswss_fraction(self, fname, i, verbose=False):
+        """
+        naTransWSS = aTransWSS / TAWSS per fluid node (0 off the wall), the transverse WSS relative to the
+        endothelial alignment carried by the wall (a = F e_z / |F e_z|, see atranswss_fraction()), over the
+        last n_reduction_steps per-step fluid VTUs of coupling iteration i (pulsatile files accumulate:
+        iteration i ends at step n_max["fluid"] * i). Not an svFSI accumulator field: the alignment needs the
+        reference mesh, so it is computed here from the per-step WSS (Increment_in_saving_VTK_files must be 1).
+        The deformed wall positions are the per-step file's points (= fluid.vtu), the reference positions
+        mesh_tube_fsi/fluid/mesh-complete.mesh.vtu (same node order). Opt-in via
+        pulsatile_config.ksKi_transwss_sensing_field = "ATransWSS". Returns (N,3), z-packed like the others.
+        """
+        n_red = self.p.get("pulsatile_config", {}).get("n_reduction_steps")
+        end_step = self.p["n_max"]["fluid"] * i
+        files = [join(self.p["f_out"], fname + str(k).zfill(3) + ".vtu") for k in range(end_step - n_red + 1, end_step + 1)]
+        missing = [f for f in files if not os.path.exists(f)]
+        if missing:
+            raise FileNotFoundError(f"ATransWSS sensing needs the per-step fluid VTUs; missing e.g. {missing[0]}")
+        geos = [read_geo(f).GetOutput() for f in files]
+        W = np.array([v2n(g.GetPointData().GetArray("WSS")) for g in geos])
+        X = v2n(geos[-1].GetPoints().GetData()).astype(float)
+        if getattr(self, "_atr_frame", None) is None:
+            ref_fn = join(self.p["f_out"], "mesh_tube_fsi", "fluid", "mesh-complete.mesh.vtu")
+            ref = v2n(read_geo(ref_fn).GetOutput().GetPoints().GetData()).astype(float)
+            assert ref.shape == X.shape, f"reference mesh {ref.shape} vs per-step file {X.shape}"
+            r = np.hypot(ref[:, 0], ref[:, 1])
+            wall = np.where(np.abs(r - r.max()) < 1e-6 * max(1.0, r.max()))[0]
+            self._atr_frame = (wall, alignment_frame(ref, wall))
+        wall, frame = self._atr_frame
+        packed = np.zeros((X.shape[0], 3))
+        packed[wall, 2] = atranswss_fraction(X[wall], W[:, wall], frame)
+        if verbose:
+            print(f"    naTransWSS from {len(files)} per-step VTUs (steps {end_step - n_red + 1}-{end_step}): "
+                  f"wall {len(wall)}, max {packed[:, 2].max():.4f}")
+        return packed
+
     def extract_velocity_from_accumulator(self, verbose=False):
         """
         Read the Velocity time-domain reduction computed on the fly by
@@ -1137,6 +1210,8 @@ class svFSI(Simulation):
         sens_extractors = {
             "TransWSS": self.extract_transwss_fraction_from_accumulator,
             "OSI": self.extract_osi_from_accumulator,
+            # naTransWSS (transverse to the wall-carried cell alignment), from the per-step VTUs
+            "ATransWSS": lambda verbose=False: self.extract_atranswss_fraction(fname, i, verbose=verbose),
         }
         ksKi_sensing_field = pulsatile_config.get("ksKi_transwss_sensing_field", "TransWSS")
         if ksKi_sensing_field not in sens_extractors:
