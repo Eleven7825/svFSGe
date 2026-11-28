@@ -176,8 +176,9 @@ class Mesh(Simulation):
         self.p["fname"] = "tube.vtu"
 
     def set_defaults(self):
-        # axial mesh function
-        self.f = {}
+        # axial mesh function; circumferential spacing is uniform for every preset (it used to be
+        # set only in the "exp" branch, so presets without "exp", e.g. fsg_full_very_fine, failed)
+        self.f = {"cir": lambda z: z}
         if "adapt" in self.p:
             self.f["axi"] = lambda z: spacing(z, self.p["adapt"])
         elif "exp" in self.p:
