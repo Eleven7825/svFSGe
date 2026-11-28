@@ -26,3 +26,8 @@ This folder contains mesh configuration files with different element sizes. All 
 - `fsg_full_fine_r647.json`: `fsg_full_fine.json` (medium x2 in every direction: n_axi 80, n_cir 128,
   n_rad_tran 32, no BL; wall cell 13.0-13.5 um) with `r_inner` 0.647 like M1-M5 (the original fine
   preset has 0.64678), so the evolved geometry maps onto the same wall. Study label M6.
+
+### Very fine mesh M7 (mesh refinement study, 2026-11-28)
+- `fsg_full_very_fine_r647.json`: `fsg_full_very_fine.json` (n_axi 1000, n_cir 400, n_rad_tran 100, no BL,
+  uniform axial spacing 15 um; wall cell ~4.3 um; ~50 M fluid cells) with `r_inner` 0.647 like M1-M6.
+  Study label M7. Too large for per-step VTU output: run with the _wall reduction template.

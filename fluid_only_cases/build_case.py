@@ -117,6 +117,8 @@ def main():
     ap.add_argument('--save-every', type=int, default=None,
                     help='Increment_in_saving_VTK_files (default: template value, 1 = every step); with the '
                          '_wall template the wall indices come from the reductions, so e.g. 50 saves one VTU per cycle')
+    ap.add_argument('--restart-every', type=int, default=None,
+                    help='Increment_in_saving_restart_files (default: template value, 1); large meshes: e.g. 50')
     ap.add_argument('--ref', default=REF,
                     help='run folder whose mesh_tube_fsi/ + in_petsc/ define the reference '
                          'mesh (default: the coarse ksKi0.2 run; use the medium run for medium)')
@@ -171,6 +173,11 @@ def main():
         xml, k = re.subn(r'<Increment_in_saving_VTK_files>\s*\d+\s*<',
                          f'<Increment_in_saving_VTK_files> {a.save_every} <', xml)
         assert k == 1, 'Increment_in_saving_VTK_files not found in template'
+
+    if a.restart_every:
+        xml, k = re.subn(r'<Increment_in_saving_restart_files>\s*\d+\s*<',
+                         f'<Increment_in_saving_restart_files> {a.restart_every} <', xml)
+        assert k == 1, 'Increment_in_saving_restart_files not found in template'
 
     if a.flow == 'steady':
         d = np.loadtxt(os.path.join(IN_SVFSI, flow_file), skiprows=1)
