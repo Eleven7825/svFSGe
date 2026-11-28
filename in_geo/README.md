@@ -12,4 +12,17 @@ This folder contains mesh configuration files with different element sizes. All 
 - `n_rad_gr` number of solid radial elements (CMMe can become unstable for `n_rad_gr>1` and `KsKi>0`)
 - `n_rad_tran` number of transition elements in fluid "spider" mesh between quadratic core and circumferential elements
 - `exp` exponent for axial mesh refinement in the middle
+- `boundary` optional fluid boundary layer `{"n": N, "thickness": t}`: the outermost N fluid layers are spaced
+  uniformly (t/N each) in a ring of thickness t inside the wall; requires `n_rad_tran - N >= n_cir/4`
+  (`n_seg` 1). Solid mesh and wall nodes are unchanged.
 - `quad` convert to quadratic elements (not used, requires [additional code](https://github.com/vvedula22/useful_codes/tree/master/gambitToVTK) for conversion)
+### Boundary-layer presets (mesh refinement study, 2026-11-20)
+- `fsg_full_coarse_bl20.json`: coarse + `n_rad_tran` 12, 4 layers in 0.08 mm -> 20 um wall cells
+- `fsg_full_coarse_bl10.json`: coarse + `n_rad_tran` 14, 6 layers in 0.06 mm -> 10 um wall cells
+- `fsg_full_medium_bl10.json`: medium + `n_rad_tran` 22, 6 layers in 0.06 mm -> 10 um wall cells
+(coarse: 54 um, medium: 27 um uniform radial spacing, no boundary layer)
+
+### Fine mesh M6 (mesh refinement study, 2026-11-28)
+- `fsg_full_fine_r647.json`: `fsg_full_fine.json` (medium x2 in every direction: n_axi 80, n_cir 128,
+  n_rad_tran 32, no BL; wall cell 13.0-13.5 um) with `r_inner` 0.647 like M1-M5 (the original fine
+  preset has 0.64678), so the evolved geometry maps onto the same wall. Study label M6.

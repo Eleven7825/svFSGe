@@ -380,6 +380,11 @@ class Mesh(Simulation):
                             self.p["r_inner"]
                             - ib_ratio * self.p["boundary"]["thickness"]
                         )
+                        # no square-to-circle offset inside the boundary layer: its factor
+                        # (1 - i_trans) is zero at the BL root and would be extrapolated past it
+                        # (i_trans > 1), pushing the BL rings off the circle (fix 2026-11-28)
+                        dx = 0.0
+                        dy = 0.0
                     self.points[pid] = [
                         rad_mod * np.cos(cir) + rad_0 * dx,
                         rad_mod * np.sin(cir) + rad_0 * dy,
