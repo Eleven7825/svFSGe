@@ -33,3 +33,4 @@ alphaevolve_coupling/runs/
 *.out
 .python_deps_installed
 singularity_images/
+/sweep_*/
