@@ -26,7 +26,6 @@
         "steps_per_cycle": 50,
         "n_reduction_steps": 50,
         "flow_data_file": "pulsatile_flow_10x.dat",
-        "ksKi_transwss_sensing_field": "OSI",
         "field_reduction": {
             "wss": "time_average",
             "velo": "time_average",
@@ -35,7 +34,7 @@
         "wss_reduction_from_accumulator": true,
         "velocity_reduction_from_accumulator": true,
         "pressure_reduction_from_accumulator": true,
-        "ksKi_transwss_sensing": true
+        "ksKi_transwss_sensing": false
     },
     "coup": {
         "method": "uber_robin",
